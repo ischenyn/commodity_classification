@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE
+.idea/
+
+# 处理后的数据集 (48MB 衍生数据)
+data/processed/
+
+# 训练日志
+logs/
+
+# 训练好的模型权重
+model/
+
+# 预训练模型缓存
+pretrained/
