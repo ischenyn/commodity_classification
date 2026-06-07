@@ -7,7 +7,7 @@ def predict_batch(input_ids, attention_mask, model):
     model.eval()
     with torch.no_grad():
         logits = model(input_ids, attention_mask)
-        return torch.sigmoid(logits).tolist()
+        return torch.softmax(logits, dim=1).tolist()
 
 
 def predict_text(text, model, tokenizer, device):
@@ -22,7 +22,10 @@ def predict_text(text, model, tokenizer, device):
     input_ids = encoded['input_ids'].to(device)
     attention_mask = encoded['attention_mask'].to(device)
 
-    return predict_batch(input_ids, attention_mask, model)[0]
+    probs = predict_batch(input_ids, attention_mask, model)[0]
+    pred_idx = probs.index(max(probs))
+
+    return config.CLASS_NAMES[pred_idx], max(probs)
 
 
 def run_predict():
@@ -39,11 +42,8 @@ def run_predict():
             continue
 
         try:
-            prob = predict_text(text, model, tokenizer, device)
-            if prob >= config.THRESHOLD:
-                print(f"正面评价（置信度：{prob:.2f}）")
-            else:
-                print(f"负面评价（置信度：{1 - prob:.2f}）")
+            class_name, prob = predict_text(text, model, tokenizer, device)
+            print(f"分类标签为：{class_name}，置信度为：{prob:.2f}")
         except Exception as e:
             print(f"预测失败：{e}，请重试")
 

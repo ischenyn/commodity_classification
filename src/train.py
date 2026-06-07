@@ -1,7 +1,7 @@
 import time
 import torch
 from torch.utils.tensorboard import SummaryWriter
-from torch.cuda.amp import autocast, GradScaler
+from torch.amp import autocast, GradScaler
 from tqdm import tqdm
 
 import config
@@ -25,13 +25,13 @@ def train_one_epoch(model, dataloader, optimizer, loss_fn, device, scaler):
         input_ids = batch['input_ids'].to(device)
         attention_mask = batch['attention_mask'].to(device)
         # label 要转成 float，因为 BCEWithLogitsLoss 要求输入是浮点数
-        labels = batch['label'].float().to(device)
+        labels = batch['cat'].long().to(device)
 
         # ④ 清除上一个 batch 的梯度
         # PyTorch 默认梯度会累加，每个 batch 开始前必须清零
         optimizer.zero_grad()
 
-        with autocast():
+        with autocast(device_type='cuda' if torch.cuda.is_available() else 'cpu'):
             # ⑤ 前向传播：把数据喂给模型，得到预测结果
             outputs = model(input_ids=input_ids, attention_mask=attention_mask)
             # outputs shape: (batch_size,)，每个样本一个 logit
@@ -73,7 +73,7 @@ def evaluate_loss(model, dataloader, loss_fn, device):
         for batch in tqdm(dataloader, desc='验证'):
             input_ids = batch['input_ids'].to(device)
             attention_mask = batch['attention_mask'].to(device)
-            labels = batch['label'].float().to(device)
+            labels = batch['cat'].long().to(device)
 
             outputs = model(input_ids=input_ids, attention_mask=attention_mask)
             loss = loss_fn(outputs, labels)
@@ -94,15 +94,19 @@ def train():
 
     model = ReviewAnalyzeModel(freeze_bert=False).to(device)
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=config.LEARNING_RATE, weight_decay=0.01)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=config.LEARNING_RATE, weight_decay=config.WEIGHT_DECAY)
 
-    loss_fn = torch.nn.BCEWithLogitsLoss()
+
+    weights = torch.tensor([1.0 / c for c in config.CLASS_COUNTS])
+    weights = weights / weights.sum()
+    loss_fn = torch.nn.CrossEntropyLoss(weight=weights.to(device))
 
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode='min', factor=0.5, patience=config.PATIENCE // 2, verbose=True
+        optimizer, mode='min', factor=0.5, patience=config.PATIENCE // 2
     )
 
-    scaler = GradScaler()
+    device_type = 'cuda' if torch.cuda.is_available() else 'cpu'
+    scaler = GradScaler(device=device_type)
 
     writer = SummaryWriter(log_dir=str(config.LOGS_DIR / time.strftime("%Y%m%d-%H%M%S")))
 

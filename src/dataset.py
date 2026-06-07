@@ -4,10 +4,10 @@ import config
 
 
 def get_dataset(train: bool = True):
-    path = str(config.DATA_PROCESSED_DIR / 'train' if train else 'test')
+    path = str(config.DATA_PROCESSED_DIR / ('train' if train else 'test'))
     dataset = load_from_disk(path)
 
-    dataset.set_format('torch', columns=['input_ids', 'attention_mask', 'label'])
+    dataset.set_format('torch', columns=['input_ids', 'attention_mask', 'cat'])
 
     return dataset
 

@@ -16,13 +16,13 @@ def process_data():
     dataset = load_dataset('csv', data_files=str(config.DATA_RAW_DIR / 'online_shopping_10_cats.csv'))['train']
 
     # 2. 数据清洗
-    dataset = dataset.filter(lambda x: x['review'] is not None and x['review'].strip() != '' and x['label'] in (0, 1))
+    dataset = dataset.filter(lambda x: x['review'] is not None and x['review'].strip() != '')
 
     # 3. 转换标签类型
-    dataset = dataset.cast_column('label', ClassLabel(names=["neg", 'pos']))
+    dataset = dataset.cast_column('cat', ClassLabel(names=config.CLASS_NAMES))
 
     # 4. 划分数据集
-    dataset_dict = dataset.train_test_split(config.TEST_SIZE, seed=config.RANDOM_SEED, stratify_by_column='label')
+    dataset_dict = dataset.train_test_split(test_size=config.TEST_SIZE, seed=config.RANDOM_SEED, stratify_by_column='cat')
 
     # 5. 加载分词器
     tokenizer = AutoTokenizer.from_pretrained(config.PRETRAINED_MODEL_NAME)
@@ -37,7 +37,7 @@ def process_data():
         )
 
     # 7. 执行 Map 操作
-    dataset_dict = dataset_dict.map(tokenize, batched=True, remove_columns=['review', 'cat'],
+    dataset_dict = dataset_dict.map(tokenize, batched=True, remove_columns=['review', 'label'],
                                     num_proc=config.NUM_WORKERS)
 
     # 8. 保存到磁盘

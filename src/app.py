@@ -1,7 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, field_validator
-import config
 from model import load_model
 from predict import predict_text
 
@@ -35,7 +34,7 @@ class ReviewRequest(BaseModel):
 
 
 class ReviewResponse(BaseModel):
-    label: str
+    category: str
     confidence: float
 
 
@@ -47,15 +46,14 @@ def health():
 @app.post('/predict', response_model=ReviewResponse)
 def predict(request: ReviewRequest):
     try:
-        prob = predict_text(
+        category, prob = predict_text(
             request.text,
             model=resources['model'],
             tokenizer=resources['tokenizer'],
             device=resources['device']
         )
-        if prob >= config.THRESHOLD:
-            return ReviewResponse(label='正面', confidence=round(prob, 2))
-        else:
-            return ReviewResponse(label='负面', confidence=round(1 - prob, 2))
+
+        return ReviewResponse(category=category, confidence=round(prob, 2))
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"预测失败：{str(e)}")
