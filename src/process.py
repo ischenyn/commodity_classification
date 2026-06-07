@@ -18,7 +18,9 @@ def process_data():
     # 2. 数据清洗
     dataset = dataset.filter(lambda x: x['review'] is not None and x['review'].strip() != '')
 
-    # 3. 转换标签类型
+    # 3. 转换标签类型：字符串 → 整数索引 → ClassLabel
+    label_to_id = {name: i for i, name in enumerate(config.CLASS_NAMES)}
+    dataset = dataset.map(lambda x: {'cat': label_to_id[x['cat']]})
     dataset = dataset.cast_column('cat', ClassLabel(names=config.CLASS_NAMES))
 
     # 4. 划分数据集
